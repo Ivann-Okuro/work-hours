@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,10 +34,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AppSettings
+import com.example.data.model.ThemeMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -47,6 +52,7 @@ fun SettingsDialog(
     onImport: () -> Unit = {},
     busy: Boolean = false
 ) {
+    var themeMode by rememberSaveable { mutableStateOf(currentSettings.themeMode.name) }
     var balance by rememberSaveable { mutableStateOf(currentSettings.initialBalanceHours.toString()) }
     var weeklyNorm by rememberSaveable { mutableStateOf(currentSettings.weeklyNormHours.toString()) }
     var weekdayNorm by rememberSaveable { mutableStateOf(currentSettings.defaultWeekdayPlanned.toString()) }
@@ -71,6 +77,23 @@ fun SettingsDialog(
                 Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.titleSmall)
+                Column(Modifier.fillMaxWidth().selectableGroup()) {
+                    listOf(ThemeMode.DARK to R.string.theme_dark, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.SYSTEM to R.string.theme_system).forEach { (mode, label) ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .selectable(selected = themeMode == mode.name, enabled = !busy, role = Role.RadioButton, onClick = { themeMode = mode.name })
+                                .testTag("theme_${mode.name}")
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RadioButton(selected = themeMode == mode.name, onClick = null, enabled = !busy)
+                            Text(stringResource(label), Modifier.padding(vertical = 8.dp))
+                        }
+                    }
+                }
+                HorizontalDivider()
                 Text(stringResource(R.string.initial_balance_hint), style = MaterialTheme.typography.bodySmall)
                 NumberField(balance, { balance = it }, R.string.initial_balance, validBalance != null, R.string.invalid_balance, "initial_balance_input", busy)
                 NumberField(weekdayNorm, { weekdayNorm = it }, R.string.weekday_norm, validDay != null, R.string.invalid_day_norm, "weekday_norm_input", busy)
@@ -113,7 +136,8 @@ fun SettingsDialog(
                         reminderMinute = minute,
                         countdownEnabled = countdownEnabled,
                         vacationDate = vacationDate,
-                        demobilizationDate = demobilizationDate
+                        demobilizationDate = demobilizationDate,
+                        themeMode = ThemeMode.valueOf(themeMode)
                     ))
                 },
                 modifier = Modifier.testTag("save_settings_button")

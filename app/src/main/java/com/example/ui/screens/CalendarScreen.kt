@@ -95,6 +95,7 @@ fun CalendarScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.calendar_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
@@ -104,7 +105,7 @@ fun CalendarScreen(
                         modifier = Modifier.testTag("today_calendar_button")
                     ) { Icon(Icons.Default.Today, stringResource(R.string.today)) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
         modifier = modifier

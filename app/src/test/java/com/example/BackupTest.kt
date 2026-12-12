@@ -11,6 +11,7 @@ import com.example.data.backup.UnsupportedBackupException
 import com.example.data.backup.WorkHoursBackup
 import com.example.data.database.AppDatabase
 import com.example.data.model.AppSettings
+import com.example.data.model.ThemeMode
 import com.example.data.model.WorkDayRecord
 import com.example.data.repository.WorkHoursRepository
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,8 @@ class BackupTest {
     private val fixture = WorkHoursBackup(
         listOf(WorkDayRecord("2026-12-12", 12, 8, "Репетиция ♪\nСнег ❄\tвечером", "концерт", 123456789)),
         AppSettings(initialBalanceHours = -15, eveningReminderEnabled = true, reminderHour = 21, reminderMinute = 35,
-            countdownEnabled = true, vacationDate = "2027-02-01", demobilizationDate = "2028-12-12", snowEnabled = true)
+            countdownEnabled = true, vacationDate = "2027-02-01", demobilizationDate = "2028-12-12", snowEnabled = true,
+            themeMode = ThemeMode.DARK)
     )
 
     @Test fun roundTripPreservesAllRecordAndSettingsFields() {
@@ -62,6 +64,16 @@ class BackupTest {
         assertThrows(InvalidBackupException::class.java) { BackupCodec.decode(invalid.toString()) }
         val future = JSONObject(BackupCodec.encode(fixture)).put("formatVersion", 2)
         assertThrows(UnsupportedBackupException::class.java) { BackupCodec.decode(future.toString()) }
+    }
+
+    @Test fun importsVersion12BackupWithoutThemeAndRejectsInvalidTheme() {
+        val legacy = JSONObject(BackupCodec.encode(fixture))
+        legacy.getJSONObject("settings").remove("themeMode")
+        assertEquals(fixture.copy(settings = fixture.settings.copy(themeMode = ThemeMode.SYSTEM)), BackupCodec.decode(legacy.toString()))
+        listOf<Any>("UNKNOWN", 1, JSONObject.NULL).forEach { value ->
+            legacy.getJSONObject("settings").put("themeMode", value)
+            assertThrows(InvalidBackupException::class.java) { BackupCodec.decode(legacy.toString()) }
+        }
     }
 
     @Test fun restoresFromDocumentIntoFreshDatabaseAndSurvivesReopening() = runBlocking {
@@ -132,11 +144,34 @@ class BackupTest {
                 old.version = 2
             }
         }
-        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_2_3).build()
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4).build()
         try {
             val result = WorkHoursRepository(db).createBackup()
             assertEquals(listOf(WorkDayRecord("2026-12-12", 12, 8, "Концерт", "music", 123)), result.records)
             assertEquals(AppSettings(initialBalanceHours = 17, eveningReminderEnabled = true, reminderHour = 21, reminderMinute = 30), result.settings)
+        } finally { db.close(); context.deleteDatabase(name) }
+    }
+
+    @Test fun updateFromVersion12KeepsEveryRecordAndSettingAndPersistsTheme() = runBlocking {
+        val name = "work-hours-12-theme-migration.db"
+        context.deleteDatabase(name)
+        withContext(Dispatchers.IO) {
+            context.openOrCreateDatabase(name, 0, null).use { old ->
+                old.execSQL("CREATE TABLE work_day_records (date TEXT NOT NULL PRIMARY KEY, workedHours INTEGER NOT NULL, plannedHours INTEGER NOT NULL, note TEXT NOT NULL, tag TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+                old.execSQL("CREATE TABLE app_settings (id INTEGER NOT NULL PRIMARY KEY, initialBalanceHours INTEGER NOT NULL, weeklyNormHours INTEGER NOT NULL, defaultWeekdayPlanned INTEGER NOT NULL, defaultWeekendPlanned INTEGER NOT NULL, eveningReminderEnabled INTEGER NOT NULL, reminderHour INTEGER NOT NULL, reminderMinute INTEGER NOT NULL, countdownEnabled INTEGER NOT NULL, vacationDate TEXT, demobilizationDate TEXT, snowEnabled INTEGER NOT NULL)")
+                old.execSQL("INSERT INTO work_day_records VALUES ('2026-12-12', 12, 8, ?, 'концерт', 123456789)", arrayOf(fixture.records.single().note))
+                old.execSQL("INSERT INTO app_settings VALUES (1, -15, 40, 8, 0, 1, 21, 35, 1, '2027-02-01', '2028-12-12', 1)")
+                old.version = 3
+            }
+        }
+        fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_3_4).build()
+        var db = open()
+        try {
+            assertEquals(fixture.copy(settings = fixture.settings.copy(themeMode = ThemeMode.SYSTEM)), WorkHoursRepository(db).createBackup())
+            WorkHoursRepository(db).saveSettings(fixture.settings)
+            db.close()
+            db = open()
+            assertEquals(fixture, WorkHoursRepository(db).createBackup())
         } finally { db.close(); context.deleteDatabase(name) }
     }
 }

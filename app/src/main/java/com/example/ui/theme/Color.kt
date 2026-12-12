@@ -1,6 +1,9 @@
 package com.example.ui.theme
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 // Expressive Orchestra Palette
 // Primary (Stage Blue)
@@ -65,7 +68,11 @@ val OnSurfaceVariantDark = Color(0xFF94A3B8)
 val OutlineDark = Color(0xFF334155)
 
 // Status Colors for Overtime & Rest
-val ColorOvertime = Color(0xFF10B981) // Green
-val ColorUndertime = Color(0xFFF43F5E) // Red/Rose
-val ColorStandard = Color(0xFF6366F1) // Indigo/Norm
-val ColorRestDay = Color(0xFF0EA5E9) // Sky/Day off
+val ColorOvertime: Color
+    @Composable get() = MaterialTheme.colorScheme.tertiary
+val ColorUndertime: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFFDA4AF) else Color(0xFFBE123C)
+val ColorStandard: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFA5B4FC) else Color(0xFF4338CA)
+val ColorRestDay: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF7DD3FC) else Color(0xFF0369A1)

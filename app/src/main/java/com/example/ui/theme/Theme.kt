@@ -2,12 +2,16 @@ package com.example.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
@@ -33,7 +37,18 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = OnSurfaceDark,
     surfaceVariant = SurfaceVariantDark,
     onSurfaceVariant = OnSurfaceVariantDark,
-    outline = OutlineDark
+    outline = OutlineDark,
+    outlineVariant = OutlineDark,
+    surfaceDim = BackgroundDark,
+    surfaceBright = Color(0xFF334155),
+    surfaceContainerLowest = BackgroundDark,
+    surfaceContainerLow = SurfaceDark,
+    surfaceContainer = Color(0xFF182233),
+    surfaceContainerHigh = Color(0xFF202B3D),
+    surfaceContainerHighest = SurfaceVariantDark,
+    inverseSurface = OnSurfaceDark,
+    inverseOnSurface = SurfaceDark,
+    inversePrimary = PrimaryLight
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -59,13 +74,24 @@ private val LightColorScheme = lightColorScheme(
     onSurface = OnSurfaceLight,
     surfaceVariant = SurfaceVariantLight,
     onSurfaceVariant = OnSurfaceVariantLight,
-    outline = OutlineLight
+    outline = OutlineLight,
+    outlineVariant = OutlineLight,
+    surfaceDim = SurfaceVariantLight,
+    surfaceBright = SurfaceLight,
+    surfaceContainerLowest = SurfaceLight,
+    surfaceContainerLow = BackgroundLight,
+    surfaceContainer = Color(0xFFF1F5F9),
+    surfaceContainerHigh = Color(0xFFE8EEF5),
+    surfaceContainerHighest = SurfaceVariantLight,
+    inverseSurface = OnSurfaceLight,
+    inverseOnSurface = BackgroundLight,
+    inversePrimary = PrimaryDark
 )
 
 @Composable
 fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -79,7 +105,13 @@ fun MyApplicationTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+        typography = Typography
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = colorScheme.background,
+            contentColor = colorScheme.onBackground,
+            content = content
+        )
+    }
 }

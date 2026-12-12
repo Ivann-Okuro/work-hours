@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
@@ -81,10 +83,11 @@ fun StatisticsScreen(
     }
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         modifier = modifier,
         topBar = { TopAppBar(
             title = { Text(stringResource(R.string.statistics_title), fontWeight = FontWeight.Bold) },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
         ) }
     ) { insets ->
         LazyColumn(
@@ -94,7 +97,7 @@ fun StatisticsScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
-                FlowRow(Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("stats_period_selector"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.widthIn(max = 600.dp).fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("stats_period_selector"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatsPeriod.entries.forEach { p ->
                         FilterChip(selected = period == p, onClick = { onPeriodSelected(p) }, label = { Text(periodTitle(p)) }, modifier = Modifier.testTag("stats_${p.name}"))
                     }
@@ -140,7 +143,8 @@ fun StatisticsScreen(
 
 @Composable
 private fun RealDaysOffCard(stats: StatisticsData) {
-    Card(Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("real_days_off_card"), colors = CardDefaults.cardColors(containerColor = ColorRestDay.copy(alpha = 0.15f))) {
+    Card(Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("real_days_off_card"), colors = CardDefaults.cardColors(containerColor = ColorRestDay.copy(alpha = 0.15f)
+        .compositeOver(MaterialTheme.colorScheme.background))) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.real_days_off_title), style = MaterialTheme.typography.titleSmall)
             Text(russianPlural(R.plurals.days_without_work, stats.realDaysOffCount), style = MaterialTheme.typography.headlineMedium, color = ColorRestDay, fontWeight = FontWeight.Bold)

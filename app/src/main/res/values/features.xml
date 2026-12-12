@@ -19,6 +19,10 @@
         <item quantity="other">%d дня без работы</item>
     </plurals>
     <string name="settings_title">Настройки</string>
+    <string name="theme_title">Тема приложения</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_system">Как в системе</string>
     <string name="apply">Применить</string>
     <string name="cancel">Отмена</string>
     <string name="close">Закрыть</string>

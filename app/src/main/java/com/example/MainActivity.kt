@@ -6,12 +6,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -57,6 +59,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.StatisticsScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.WorkHoursViewModel
+import com.example.ui.viewmodel.MainUiState
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
@@ -69,13 +72,21 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.getBooleanExtra("OPEN_ENTRY_DIALOG", false)) {
             viewModel.openEditForDate(LocalDate.now().toString())
         }
-        setContent { MyApplicationTheme { MainApp(viewModel) } }
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val darkTheme = state.settings.themeMode.isDark(isSystemInDarkTheme())
+            LaunchedEffect(darkTheme) {
+                val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { darkTheme }
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+            }
+            MyApplicationTheme(darkTheme = darkTheme) { MainApp(viewModel, state) }
+        }
     }
 }
 
 @Composable
-fun MainApp(viewModel: WorkHoursViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+fun MainApp(viewModel: WorkHoursViewModel, state: MainUiState) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -101,9 +112,11 @@ fun MainApp(viewModel: WorkHoursViewModel) {
     }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Foreground cards and text blocks use opaque backgrounds so flakes only show between them.
         if (state.settings.snowEnabled) SnowBackground(Modifier.fillMaxSize())
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {

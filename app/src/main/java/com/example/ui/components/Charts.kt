@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +50,8 @@ fun WorkHoursBarChart(
     if (dailyStats.isEmpty()) {
         Card(
             modifier = modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                .compositeOver(MaterialTheme.colorScheme.background))
         ) {
             Box(modifier = Modifier.padding(32.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
@@ -70,6 +72,7 @@ fun WorkHoursBarChart(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                .compositeOver(MaterialTheme.colorScheme.background)
         )
     ) {
         Column(
@@ -120,6 +123,10 @@ fun WorkHoursBarChart(
                             .fillMaxWidth()
                             .height(150.dp)
                     ) {
+                        val overtimeColor = ColorOvertime
+                        val undertimeColor = ColorUndertime
+                        val standardColor = ColorStandard
+                        val restDayColor = ColorRestDay
                         Canvas(modifier = Modifier.matchParentSize()) {
                             val canvasHeight = size.height
                             val canvasWidth = size.width
@@ -145,15 +152,15 @@ fun WorkHoursBarChart(
 
                                 val barColor = when {
                                     stat.isRealDayOff -> Color.Transparent
-                                    stat.worked > stat.planned -> ColorOvertime
-                                    stat.worked < stat.planned -> ColorUndertime
-                                    else -> ColorStandard
+                                    stat.worked > stat.planned -> overtimeColor
+                                    stat.worked < stat.planned -> undertimeColor
+                                    else -> standardColor
                                 }
 
                                 if (stat.isRealDayOff) {
                                     // Draw a small subtle base indicator for real day off
                                     drawRoundRect(
-                                        color = ColorRestDay.copy(alpha = 0.5f),
+                                        color = restDayColor.copy(alpha = 0.5f),
                                         topLeft = Offset(x, canvasHeight - 6.dp.toPx()),
                                         size = Size(barPx, 6.dp.toPx()),
                                         cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
@@ -239,6 +246,7 @@ fun DayDistributionCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                .compositeOver(MaterialTheme.colorScheme.background)
         )
     ) {
         Column(

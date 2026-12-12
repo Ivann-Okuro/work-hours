@@ -52,6 +52,7 @@ fun CalendarPreviews() {
 }
 
 @Preview(name = "Home with timers", widthDp = 390, heightDp = 1000, locale = "ru")
+@Preview(name = "Home dark with timers", widthDp = 390, heightDp = 1000, uiMode = 0x20, locale = "ru")
 @Composable
 fun HomePreview() {
     MyApplicationTheme(dynamicColor = false) {
@@ -63,12 +64,14 @@ fun HomePreview() {
 }
 
 @Preview(name = "Empty home", widthDp = 360, heightDp = 800, locale = "ru")
+@Preview(name = "Empty home dark", widthDp = 360, heightDp = 800, uiMode = 0x20, locale = "ru")
 @Composable
 fun EmptyHomePreview() {
     MyApplicationTheme(dynamicColor = false) { HomeScreen(MainUiState(), {}, {}) }
 }
 
 @Preview(name = "Statistics", widthDp = 360, heightDp = 1000, locale = "ru")
+@Preview(name = "Statistics dark", widthDp = 360, heightDp = 1000, uiMode = 0x20, locale = "ru")
 @Preview(name = "Statistics large font", widthDp = 320, heightDp = 900, fontScale = 1.5f, locale = "ru")
 @Composable
 fun StatisticsPreview() {
@@ -76,12 +79,15 @@ fun StatisticsPreview() {
 }
 
 @Preview(name = "Settings", widthDp = 390, heightDp = 900, locale = "ru")
+@Preview(name = "Settings dark", widthDp = 390, heightDp = 900, uiMode = 0x20, locale = "ru")
+@Preview(name = "Settings narrow large font", widthDp = 320, heightDp = 900, fontScale = 1.5f, locale = "ru")
 @Composable
 fun SettingsPreview() {
     MyApplicationTheme(dynamicColor = false) { SettingsDialog(previewState().settings, {}, {}) }
 }
 
 @Preview(name = "Edit narrow", widthDp = 320, heightDp = 800, fontScale = 1.5f, locale = "ru")
+@Preview(name = "Edit dark", widthDp = 390, heightDp = 900, uiMode = 0x20, locale = "ru")
 @Composable
 fun EditPreview() {
     MyApplicationTheme(dynamicColor = false) {

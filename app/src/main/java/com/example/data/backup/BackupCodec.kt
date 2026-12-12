@@ -1,6 +1,8 @@
 package com.example.data.backup
 
+import com.example.BuildConfig
 import com.example.data.model.AppSettings
+import com.example.data.model.ThemeMode
 import com.example.data.model.WorkDayRecord
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,7 +24,7 @@ object BackupCodec {
         return JSONObject().apply {
             put("format", FORMAT)
             put("formatVersion", 1)
-            put("appVersion", "1.2")
+            put("appVersion", BuildConfig.VERSION_NAME)
             put("exportedAt", System.currentTimeMillis())
             put("records", JSONArray().apply {
                 backup.records.sortedBy { it.date }.forEach { record ->
@@ -48,6 +50,7 @@ object BackupCodec {
                 put("vacationDate", settings.vacationDate ?: JSONObject.NULL)
                 put("demobilizationDate", settings.demobilizationDate ?: JSONObject.NULL)
                 put("snowEnabled", settings.snowEnabled)
+                put("themeMode", settings.themeMode.name)
             })
         }.toString(2)
     }
@@ -88,7 +91,8 @@ object BackupCodec {
                 countdownEnabled = s.booleanValue("countdownEnabled"),
                 vacationDate = s.dateValue("vacationDate", nullable = true),
                 demobilizationDate = s.dateValue("demobilizationDate", nullable = true),
-                snowEnabled = s.booleanValue("snowEnabled")
+                snowEnabled = s.booleanValue("snowEnabled"),
+                themeMode = if (s.has("themeMode")) ThemeMode.valueOf(s.textValue("themeMode", 16)) else ThemeMode.SYSTEM
             )
             return WorkHoursBackup(records, settings)
         } catch (e: UnsupportedBackupException) {

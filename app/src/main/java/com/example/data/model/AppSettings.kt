@@ -1,5 +1,6 @@
 package com.example.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -16,5 +17,6 @@ data class AppSettings(
     val countdownEnabled: Boolean = false,
     val vacationDate: String? = null,
     val demobilizationDate: String? = null,
-    val snowEnabled: Boolean = false
+    val snowEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "'SYSTEM'") val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
