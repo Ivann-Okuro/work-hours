@@ -2,5 +2,5 @@
   "name": "Рабочие часы",
   "description": "Отслеживание рабочих часов и баланса переработок для музыкантов оркестра с календарём, статистикой и виджетом",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

@@ -1,0 +1,11 @@
+name: Предложение
+description: Предложить улучшение приложения
+labels: [enhancement]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Какую задачу хочется решить
+      description: Опишите ситуацию и желаемое поведение приложения.
+    validations:
+      required: true

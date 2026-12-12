@@ -1,51 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group>
-        <!-- Shadow / Glow layer -->
-        <path
-            android:pathData="M54,28 A26,26 0 1 0 80,54 A26,26 0 0 0 54,28 Z"
-            android:fillColor="#15FFFFFF" />
-
-        <!-- Clock outer ring -->
-        <path
-            android:pathData="M54,30 A24,24 0 1 0 78,54 A24,24 0 0 0 54,30 Z"
-            android:strokeWidth="4"
-            android:strokeColor="#F8FAFC"
-            android:strokeLineCap="round"
-            android:fillColor="#00000000" />
-
-        <!-- Clock Hour Markers (12, 3, 6, 9) -->
-        <path
-            android:pathData="M54,33 L54,37 M54,71 L54,75 M33,54 L37,54 M71,54 L75,54"
-            android:strokeWidth="2.5"
-            android:strokeColor="#94A3B8"
-            android:strokeLineCap="round" />
-
-        <!-- Clock Hands: hour hand pointing to 8 o'clock, minute hand pointing to 12 o'clock -->
-        <path
-            android:pathData="M54,54 L44,60"
-            android:strokeWidth="3.5"
-            android:strokeColor="#38BDF8"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M54,54 L54,39"
-            android:strokeWidth="3.5"
-            android:strokeColor="#38BDF8"
-            android:strokeLineCap="round" />
-
-        <!-- Center Pin -->
-        <path
-            android:pathData="M54,54m-3,0a3,3 0 1,1 6,0a3,3 0 1,1 -6,0"
-            android:fillColor="#F8FAFC" />
-
-        <!-- Stylized musical note / baton dynamic accent across top right -->
-        <path
-            android:pathData="M66,35 C70,30 76,31 79,35 C80,36 82,34 81,32 C78,27 69,27 64,32 L64,46 A4,4 0 1 0 68,49 L68,36 Z"
-            android:fillColor="#F59E0B" />
-    </group>
-</vector>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="16.666667%"
+    android:insetTop="16.666667%"
+    android:insetRight="16.666667%"
+    android:insetBottom="16.666667%">
+    <bitmap android:src="@drawable/ic_launcher_art" android:gravity="fill" android:filter="true" />
+</inset>

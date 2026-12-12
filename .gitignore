@@ -22,3 +22,16 @@ debug.keystore
 *.aab
 **/build/
 .idea/
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.pem
+*.key
+/keystore.properties
+/signing.properties
+/backups/
+/exports/
+work-hours-backup*.json
+*.hprof
+/.tools/
