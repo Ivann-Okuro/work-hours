@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WorkDayDao {
+    @Query("SELECT * FROM work_day_records ORDER BY date ASC")
+    suspend fun getAllRecordsSync(): List<WorkDayRecord>
+
     @Query("SELECT * FROM work_day_records ORDER BY date DESC")
     fun getAllRecords(): Flow<List<WorkDayRecord>>
 

@@ -5,22 +5,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Card
@@ -31,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,30 +37,38 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.WorkDayRecord
+import com.example.ui.components.MonthYearPicker
 import com.example.ui.theme.ColorOvertime
 import com.example.ui.theme.ColorRestDay
 import com.example.ui.theme.ColorStandard
 import com.example.ui.theme.ColorUndertime
 import com.example.ui.viewmodel.MainUiState
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val WEEK_DAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+private val russianLocale = Locale.forLanguageTag("ru")
+private val fullDateFormat = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", russianLocale)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,499 +80,176 @@ fun CalendarScreen(
     onOpenEditForDate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val currentMonth = uiState.currentMonth
-    val today = remember { LocalDate.now() }
-    val todayStr = remember { today.format(DateTimeFormatter.ISO_LOCAL_DATE) }
-
-    var selectedDateStr by remember(currentMonth) {
-        val dateInMonth = if (today.year == currentMonth.year && today.monthValue == currentMonth.monthValue) {
-            todayStr
-        } else {
-            currentMonth.atDay(1).format(DateTimeFormatter.ISO_LOCAL_DATE)
-        }
-        mutableStateOf(dateInMonth)
+    val month = uiState.currentMonth
+    val today = uiState.today
+    var selectedDate by rememberSaveable(month.toString()) {
+        mutableStateOf(if (YearMonth.from(today) == month) today.toString() else month.atDay(1).toString())
     }
-
-    val selectedRecord = remember(selectedDateStr, uiState.allRecords) {
-        uiState.allRecords.find { it.date == selectedDateStr }
-    }
-
-    val monthNameRussian = remember(currentMonth) {
-        val name = when (currentMonth.monthValue) {
-            1 -> "Январь"
-            2 -> "Февраль"
-            3 -> "Март"
-            4 -> "Апрель"
-            5 -> "Май"
-            6 -> "Июнь"
-            7 -> "Июль"
-            8 -> "Август"
-            9 -> "Сентябрь"
-            10 -> "Октябрь"
-            11 -> "Ноябрь"
-            else -> "Декабрь"
-        }
-        "$name ${currentMonth.year}"
-    }
-
-    // Month stats calculation
-    val monthRecords = remember(currentMonth, uiState.allRecords) {
-        val prefix = String.format(Locale.getDefault(), "%04d-%02d", currentMonth.year, currentMonth.monthValue)
-        uiState.allRecords.filter { it.date.startsWith(prefix) }
-    }
-
-    val monthWorked = remember(monthRecords) { monthRecords.sumOf { it.workedHours } }
-    val monthPlanned = remember(monthRecords) { monthRecords.sumOf { it.plannedHours } }
-    val monthOvertime = monthWorked - monthPlanned
-    val monthRealDaysOff = remember(monthRecords) { monthRecords.count { it.isRealDayOff } }
+    var monthPickerOpen by rememberSaveable { mutableStateOf(false) }
+    val records = uiState.allRecords.associateBy { it.date }
+    val monthRecords = uiState.allRecords.filter { it.date.startsWith(month.toString()) }
+    val worked = monthRecords.sumOf { it.workedHours }
+    val overtime = monthRecords.sumOf { it.delta }
+    val daysOff = monthRecords.count { it.isRealDayOff }
+    val monthLabel = "${stringArrayResource(R.array.month_names)[month.monthValue - 1]} ${month.year}"
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        text = "Календарь смен",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
+                title = { Text(stringResource(R.string.calendar_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
                 actions = {
-                    TextButton(
-                        onClick = {
-                            val now = YearMonth.now()
-                            onSelectMonth(now)
-                            selectedDateStr = todayStr
-                        },
+                    IconButton(
+                        onClick = { onSelectMonth(YearMonth.from(today)); selectedDate = today.toString() },
                         modifier = Modifier.testTag("today_calendar_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Today,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Сегодня")
-                    }
+                    ) { Icon(Icons.Default.Today, stringResource(R.string.today)) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
             )
         },
         modifier = modifier
-    ) { innerPadding ->
+    ) { insets ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp)
+            modifier = Modifier.fillMaxSize().consumeWindowInsets(insets).testTag("calendar_list"),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Month navigation card
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Header with navigation arrows
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(
-                                onClick = onPreviousMonth,
-                                modifier = Modifier.testTag("prev_month_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Предыдущий месяц"
-                                )
+                Card(Modifier.widthIn(max = 600.dp).fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onPreviousMonth, enabled = month > YearMonth.of(1900, 1), modifier = Modifier.testTag("prev_month_button")) {
+                                Icon(Icons.Default.ChevronLeft, stringResource(R.string.previous_month))
                             }
-
-                            Text(
-                                text = monthNameRussian,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            IconButton(
-                                onClick = onNextMonth,
-                                modifier = Modifier.testTag("next_month_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Следующий месяц"
-                                )
+                            TextButton(onClick = { monthPickerOpen = true }, modifier = Modifier.weight(1f).testTag("calendar_month_picker")) {
+                                Text(monthLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            }
+                            IconButton(onClick = onNextMonth, enabled = month < YearMonth.of(2199, 12), modifier = Modifier.testTag("next_month_button")) {
+                                Icon(Icons.Default.ChevronRight, stringResource(R.string.next_month))
                             }
                         }
-
-                        // Summary badges row - replaced "Сальдо" with "Переработка"
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            MonthStatItem(
-                                label = "Отработано",
-                                value = "$monthWorked ч"
-                            )
-                            MonthStatItem(
-                                label = "Переработка",
-                                value = if (monthOvertime > 0) "+$monthOvertime ч"
-                                else if (monthOvertime < 0) "$monthOvertime ч"
-                                else "0 ч",
-                                color = when {
-                                    monthOvertime > 0 -> ColorOvertime
-                                    monthOvertime < 0 -> ColorUndertime
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                }
-                            )
-                            MonthStatItem(
-                                label = "Без работы",
-                                value = "$monthRealDaysOff дн.",
-                                color = ColorRestDay
-                            )
+                        BoxWithConstraints {
+                            val compact = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.2f
+                            val summaries: @Composable () -> Unit = {
+                                MonthStatItem(stringResource(R.string.worked), stringResource(R.string.hours_value, worked))
+                                MonthStatItem(stringResource(R.string.overtime), signedHours(overtime), deltaColor(overtime))
+                                MonthStatItem(stringResource(R.string.days_off), stringResource(R.string.days_value, daysOff), ColorRestDay)
+                            }
+                            if (compact) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { summaries() }
+                            else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { summaries() }
                         }
                     }
                 }
             }
-
-            // Calendar Grid Card
             item {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("calendar_grid_card"),
+                    Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("calendar_grid_card"),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Day of week labels
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            WEEK_DAYS.forEachIndexed { index, day ->
-                                val isWeekend = index >= 5
-                                Text(
-                                    text = day,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isWeekend) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.weight(1f)
-                                )
+                    Column(Modifier.padding(horizontal = 6.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth()) {
+                            listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс").forEach { day ->
+                                Text(day, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                             }
                         }
-
-                        // Days Grid
-                        val firstDayOfMonth = currentMonth.atDay(1)
-                        val daysInMonth = currentMonth.lengthOfMonth()
-                        val startOffset = firstDayOfMonth.dayOfWeek.value - 1 // Monday = 0
-
-                        val totalCells = ((startOffset + daysInMonth + 6) / 7) * 7
-
-                        for (weekIndex in 0 until totalCells / 7) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                for (dayIndex in 0..6) {
-                                    val cellIndex = weekIndex * 7 + dayIndex
-                                    val dayNumber = cellIndex - startOffset + 1
-
-                                    if (dayNumber in 1..daysInMonth) {
-                                        val dayDate = currentMonth.atDay(dayNumber)
-                                        val dayDateStr = dayDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
-                                        val record = uiState.allRecords.find { it.date == dayDateStr }
-                                        val isSelected = selectedDateStr == dayDateStr
-                                        val isToday = dayDateStr == todayStr
-                                        val isWeekend = dayIndex >= 5
-
+                        val offset = month.atDay(1).dayOfWeek.value - 1
+                        val weeks = (offset + month.lengthOfMonth() + 6) / 7
+                        for (week in 0 until weeks) {
+                            Row(Modifier.fillMaxWidth()) {
+                                for (weekday in 0..6) {
+                                    val day = week * 7 + weekday - offset + 1
+                                    if (day in 1..month.lengthOfMonth()) {
+                                        val date = month.atDay(day)
                                         DayCell(
-                                            dayNumber = dayNumber,
-                                            record = record,
-                                            isSelected = isSelected,
-                                            isToday = isToday,
-                                            isWeekend = isWeekend,
-                                            onClick = {
-                                                selectedDateStr = dayDateStr
-                                            },
-                                            modifier = Modifier.weight(1f)
+                                            date, records[date.toString()], selectedDate == date.toString(), date == today,
+                                            { selectedDate = date.toString() }, Modifier.weight(1f)
                                         )
-                                    } else {
-                                        // Empty cell
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .aspectRatio(0.85f)
-                                        )
-                                    }
+                                    } else Box(Modifier.weight(1f))
                                 }
                             }
                         }
+                        Text(stringResource(R.string.calendar_legend), Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-
-            // Selected Day Detail Card
-            item {
-                SelectedDayDetailCard(
-                    dateStr = selectedDateStr,
-                    record = selectedRecord,
-                    onEditClick = { onOpenEditForDate(selectedDateStr) }
-                )
-            }
+            item { SelectedDayDetailCard(selectedDate, records[selectedDate], { onOpenEditForDate(selectedDate) }) }
         }
     }
+    if (monthPickerOpen) MonthYearPicker(month.atDay(1), onSelect = {
+        onSelectMonth(YearMonth.from(it)); monthPickerOpen = false
+    }, onDismiss = { monthPickerOpen = false })
 }
 
 @Composable
-private fun DayCell(
-    dayNumber: Int,
-    record: WorkDayRecord?,
-    isSelected: Boolean,
-    isToday: Boolean,
-    isWeekend: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val delta = record?.delta ?: 0
-
-    val badgeColor = when {
-        record == null -> Color.Transparent
-        record.workedHours == 0 -> ColorRestDay
-        delta > 0 -> ColorOvertime
-        delta < 0 -> ColorUndertime
-        else -> ColorStandard
+private fun DayCell(date: LocalDate, record: WorkDayRecord?, isSelected: Boolean, isToday: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val description = if (record == null) stringResource(R.string.calendar_day_empty, date.format(fullDateFormat))
+        else stringResource(R.string.calendar_day_record, date.format(fullDateFormat), record.workedHours, record.plannedHours)
+    val color = when {
+        record == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        record.isRealDayOff -> ColorRestDay
+        else -> deltaColor(record.delta)
     }
-
-    Box(
-        modifier = modifier
-            .aspectRatio(0.85f)
-            .padding(2.dp)
+    Column(
+        modifier.padding(1.dp)
+            .heightIn(min = 64.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
             .clip(RoundedCornerShape(8.dp))
-            .background(
-                when {
-                    isSelected -> MaterialTheme.colorScheme.primaryContainer
-                    else -> Color.Transparent
-                }
-            )
-            .border(
-                width = if (isToday) 1.5.dp else if (isSelected) 1.dp else 0.dp,
-                color = if (isToday) MaterialTheme.colorScheme.primary else if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                shape = RoundedCornerShape(8.dp)
-            )
+            .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .border(if (isToday) 1.5.dp else 0.dp, if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
+            .semantics(mergeDescendants = true) { contentDescription = description; selected = isSelected }
+            .testTag("calendar_day_$date")
+            .padding(horizontal = 1.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            // Day number
-            Text(
-                text = dayNumber.toString(),
-                fontSize = 13.sp,
-                fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = when {
-                    isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                    isToday -> MaterialTheme.colorScheme.primary
-                    isWeekend -> MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
-            )
+        Text(date.dayOfMonth.toString(), fontSize = 14.sp, fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (date.dayOfWeek.value >= 6) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface)
+        if (record != null) {
+            Text(record.workedHours.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color,
+                modifier = Modifier.background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
+        }
+    }
+}
 
-            // Hour Indicator
-            if (record != null) {
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = badgeColor.copy(alpha = 0.18f)
-                ) {
-                    Text(
-                        text = "${record.workedHours}ч",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor,
-                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
-                    )
+@Composable
+private fun SelectedDayDetailCard(dateStr: String, record: WorkDayRecord?, onEditClick: () -> Unit) {
+    Card(Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("selected_day_detail_card"), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.selected_day), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(LocalDate.parse(dateStr).format(fullDateFormat), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
-            } else {
-                Spacer(modifier = Modifier.size(6.dp))
+                FilledTonalIconButton(onClick = onEditClick, modifier = Modifier.testTag("edit_selected_day_btn")) {
+                    Icon(Icons.Default.Edit, stringResource(R.string.edit_day))
+                }
+            }
+            if (record == null) Text(stringResource(R.string.no_record_for_day), style = MaterialTheme.typography.bodyMedium)
+            else {
+                Text(stringResource(R.string.worked_value, record.workedHours), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.planned_value, record.plannedHours), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.overtime_value, signedNumber(record.delta)), color = deltaColor(record.delta), fontWeight = FontWeight.Bold)
+                if (record.note.isNotEmpty()) Text(stringResource(R.string.note_value, record.note), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
 }
 
 @Composable
-private fun SelectedDayDetailCard(
-    dateStr: String,
-    record: WorkDayRecord?,
-    onEditClick: () -> Unit
-) {
-    val date = remember(dateStr) {
-        try {
-            LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE)
-        } catch (e: Exception) {
-            LocalDate.now()
-        }
-    }
-
-    val formattedDateRussian = remember(date) {
-        val dayOfWeekRu = when (date.dayOfWeek) {
-            DayOfWeek.MONDAY -> "Понедельник"
-            DayOfWeek.TUESDAY -> "Вторник"
-            DayOfWeek.WEDNESDAY -> "Среда"
-            DayOfWeek.THURSDAY -> "Четверг"
-            DayOfWeek.FRIDAY -> "Пятница"
-            DayOfWeek.SATURDAY -> "Суббота"
-            DayOfWeek.SUNDAY -> "Воскресенье"
-        }
-        val monthRu = when (date.monthValue) {
-            1 -> "января"
-            2 -> "февраля"
-            3 -> "марта"
-            4 -> "апреля"
-            5 -> "мая"
-            6 -> "июня"
-            7 -> "июля"
-            8 -> "августа"
-            9 -> "сентября"
-            10 -> "октября"
-            11 -> "ноября"
-            else -> "декабря"
-        }
-        "$dayOfWeekRu, ${date.dayOfMonth} $monthRu ${date.year}"
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("selected_day_detail_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "ВЫБРАННЫЙ ДЕНЬ",
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 0.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = formattedDateRussian,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                // Pencil icon only button - text removed to avoid line wraps
-                FilledTonalIconButton(
-                    onClick = onEditClick,
-                    modifier = Modifier.testTag("edit_selected_day_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Редактировать день"
-                    )
-                }
-            }
-
-            if (record != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(
-                            text = "Отработано: ${record.workedHours} ч",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "План: ${record.plannedHours} ч",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    val delta = record.delta
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = if (delta > 0) "+$delta ч переработки"
-                            else if (delta < 0) "$delta ч переработки"
-                            else "В норме (0 ч)",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                delta > 0 -> ColorOvertime
-                                delta < 0 -> ColorUndertime
-                                else -> ColorStandard
-                            }
-                        )
-                    }
-                }
-
-                if (record.note.isNotEmpty()) {
-                    Text(
-                        text = "Заметка: ${record.note}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                Text(
-                    text = "За этот день отметки нет. Нажмите на иконку карандаша, чтобы внести часы.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MonthStatItem(
-    label: String,
-    value: String,
-    color: Color = MaterialTheme.colorScheme.onSurface
-) {
+private fun MonthStatItem(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface) {
     Column {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.Bold)
     }
+}
+
+private fun signedNumber(value: Int): String = if (value > 0) "+$value" else "$value"
+private fun signedHours(value: Int): String = "${signedNumber(value)} ч"
+@Composable
+private fun deltaColor(value: Int): Color = when {
+    value > 0 -> ColorOvertime
+    value < 0 -> ColorUndertime
+    else -> ColorStandard
 }

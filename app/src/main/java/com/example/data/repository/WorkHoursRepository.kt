@@ -4,13 +4,26 @@ import com.example.data.dao.AppSettingsDao
 import com.example.data.dao.WorkDayDao
 import com.example.data.model.AppSettings
 import com.example.data.model.WorkDayRecord
+import androidx.room.withTransaction
+import com.example.data.database.AppDatabase
+import com.example.data.backup.WorkHoursBackup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class WorkHoursRepository(
-    private val workDayDao: WorkDayDao,
-    private val appSettingsDao: AppSettingsDao
-) {
+class WorkHoursRepository(private val database: AppDatabase) {
+    private val workDayDao = database.workDayDao()
+    private val appSettingsDao = database.appSettingsDao()
+
+    suspend fun createBackup(): WorkHoursBackup = database.withTransaction {
+        WorkHoursBackup(workDayDao.getAllRecordsSync(), getSettingsSync())
+    }
+
+    // A single transaction ensures that a failed import never leaves a partial restore.
+    suspend fun importBackup(backup: WorkHoursBackup) = database.withTransaction {
+        workDayDao.insertAll(backup.records)
+        appSettingsDao.insertOrUpdate(backup.settings)
+    }
+
     val allRecords: Flow<List<WorkDayRecord>> = workDayDao.getAllRecords()
 
     val settings: Flow<AppSettings> = appSettingsDao.getSettings().map {

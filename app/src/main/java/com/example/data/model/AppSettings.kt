@@ -12,5 +12,9 @@ data class AppSettings(
     val defaultWeekendPlanned: Int = 0,
     val eveningReminderEnabled: Boolean = false,
     val reminderHour: Int = 20,
-    val reminderMinute: Int = 0
+    val reminderMinute: Int = 0,
+    val countdownEnabled: Boolean = false,
+    val vacationDate: String? = null,
+    val demobilizationDate: String? = null,
+    val snowEnabled: Boolean = false
 )

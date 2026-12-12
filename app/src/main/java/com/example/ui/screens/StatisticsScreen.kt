@@ -1,52 +1,63 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Analytics
-import androidx.compose.material.icons.filled.BeachAccess
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.DayDistributionCard
+import com.example.ui.components.MonthYearPicker
+import com.example.ui.components.TargetDatePicker
 import com.example.ui.components.WorkHoursBarChart
+import com.example.ui.components.periodTitle
+import com.example.ui.components.russianPlural
 import com.example.ui.theme.ColorOvertime
 import com.example.ui.theme.ColorRestDay
 import com.example.ui.theme.ColorUndertime
 import com.example.ui.viewmodel.MainUiState
+import com.example.ui.viewmodel.StatisticsData
 import com.example.ui.viewmodel.StatsPeriod
+import com.example.ui.viewmodel.periodBounds
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,396 +65,112 @@ import java.util.Locale
 fun StatisticsScreen(
     uiState: MainUiState,
     onPeriodSelected: (StatsPeriod) -> Unit,
+    onDateSelected: (LocalDate) -> Unit = {},
+    onShiftPeriod: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val stats = uiState.statsData
     val period = uiState.statsPeriod
-
+    var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    val reference = uiState.statsReferenceDate
+    val bounds = periodBounds(period, reference)
+    val rangeLabel = when (period) {
+        StatsPeriod.WEEK -> "${bounds.first.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))} — ${bounds.second.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}"
+        StatsPeriod.MONTH -> "${stringArrayResource(R.array.month_names)[reference.monthValue - 1]} ${reference.year}"
+        StatsPeriod.YEAR -> reference.year.toString()
+    }
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Analytics,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Статистика",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
-        },
-        modifier = modifier
-    ) { innerPadding ->
+        containerColor = Color.Transparent,
+        modifier = modifier,
+        topBar = { TopAppBar(
+            title = { Text(stringResource(R.string.statistics_title), fontWeight = FontWeight.Bold) },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
+        ) }
+    ) { insets ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize().consumeWindowInsets(insets),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp)
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // PERIOD SELECTOR
             item {
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("stats_period_selector")
-                ) {
-                    StatsPeriod.values().forEachIndexed { index, p ->
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = StatsPeriod.values().size),
-                            onClick = { onPeriodSelected(p) },
-                            selected = period == p
-                        ) {
-                            Text(text = p.title, fontWeight = if (period == p) FontWeight.Bold else FontWeight.Normal)
+                FlowRow(Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("stats_period_selector"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatsPeriod.entries.forEach { p ->
+                        FilterChip(selected = period == p, onClick = { onPeriodSelected(p) }, label = { Text(periodTitle(p)) }, modifier = Modifier.testTag("stats_${p.name}"))
+                    }
+                }
+            }
+            item {
+                Card(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { onShiftPeriod(-1) }, enabled = bounds.first > LocalDate.of(1900, 1, 7), modifier = Modifier.testTag("stats_previous")) {
+                                Icon(Icons.Default.ChevronLeft, stringResource(R.string.previous_period))
+                            }
+                            TextButton(onClick = { pickerOpen = true }, modifier = Modifier.weight(1f).testTag("stats_pick_period")) {
+                                Text(rangeLabel, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                            }
+                            IconButton(onClick = { onShiftPeriod(1) }, enabled = bounds.second < LocalDate.of(2199, 12, 25), modifier = Modifier.testTag("stats_next")) {
+                                Icon(Icons.Default.ChevronRight, stringResource(R.string.next_period))
+                            }
                         }
+                        OutlinedButton(onClick = { pickerOpen = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pick_period)) }
+                        TextButton(onClick = { onDateSelected(uiState.today) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.current_period)) }
                     }
                 }
             }
+            item { RealDaysOffCard(stats) }
+            item { PeriodHoursSummaryCard(stats) }
+            item { WorkHoursBarChart(stats.dailyList, Modifier.widthIn(max = 600.dp).testTag("stats_bar_chart")) }
+            item { DayDistributionCard(
+                realDaysOff = stats.realDaysOffCount,
+                standardDays = stats.dailyList.count { it.worked == it.planned && it.worked > 0 },
+                overtimeDays = stats.dailyList.count { it.worked > it.planned },
+                undertimeDays = stats.dailyList.count { it.worked < it.planned && it.worked > 0 },
+                totalDays = stats.totalRecordedDays,
+                modifier = Modifier.widthIn(max = 600.dp).testTag("stats_distribution_card")
+            ) }
+        }
+    }
+    if (pickerOpen) {
+        if (period == StatsPeriod.WEEK) TargetDatePicker(reference, { onDateSelected(it); pickerOpen = false }, { pickerOpen = false })
+        else MonthYearPicker(reference, yearOnly = period == StatsPeriod.YEAR, onSelect = { onDateSelected(it); pickerOpen = false }, onDismiss = { pickerOpen = false })
+    }
+}
 
-            // PRIMARY HIGHLIGHT CARD: "НАСТОЯЩИЕ ВЫХОДНЫЕ"
-            item {
-                RealDaysOffCard(
-                    realDaysOff = stats.realDaysOffCount,
-                    totalRecordedDays = stats.totalRecordedDays,
-                    calendarDaysOff = stats.calendarDaysOffCount,
-                    weekendCalls = stats.weekendCallsCount,
-                    period = period
-                )
-            }
-
-            // TOTAL HOURS SUMMARY CARD
-            item {
-                PeriodHoursSummaryCard(
-                    totalWorked = stats.totalWorked,
-                    totalPlanned = stats.totalPlanned,
-                    totalOvertime = stats.totalOvertime,
-                    averageWorked = stats.averageWorkedOnWorkdays,
-                    daysWorked = stats.daysWorkedCount
-                )
-            }
-
-            // VISUAL BAR CHART
-            item {
-                WorkHoursBarChart(
-                    dailyStats = stats.dailyList,
-                    modifier = Modifier.testTag("stats_bar_chart")
-                )
-            }
-
-            // DISTRIBUTION BREAKDOWN CARD
-            item {
-                val overtimeDays = remember(stats.dailyList) {
-                    stats.dailyList.count { it.worked > it.planned }
-                }
-                val standardDays = remember(stats.dailyList) {
-                    stats.dailyList.count { it.worked == it.planned && it.worked > 0 }
-                }
-                val undertimeDays = remember(stats.dailyList) {
-                    stats.dailyList.count { it.worked < it.planned && it.worked > 0 }
-                }
-
-                DayDistributionCard(
-                    realDaysOff = stats.realDaysOffCount,
-                    standardDays = standardDays,
-                    overtimeDays = overtimeDays,
-                    undertimeDays = undertimeDays,
-                    totalDays = stats.totalRecordedDays,
-                    modifier = Modifier.testTag("stats_distribution_card")
-                )
-            }
+@Composable
+private fun RealDaysOffCard(stats: StatisticsData) {
+    Card(Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("real_days_off_card"), colors = CardDefaults.cardColors(containerColor = ColorRestDay.copy(alpha = 0.15f))) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.real_days_off_title), style = MaterialTheme.typography.titleSmall)
+            Text(russianPlural(R.plurals.days_without_work, stats.realDaysOffCount), style = MaterialTheme.typography.headlineMedium, color = ColorRestDay, fontWeight = FontWeight.Bold)
+            Text(stringResource(if (stats.totalRecordedDays == 0) R.string.period_empty else R.string.days_off_hint), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.recorded_days, stats.totalRecordedDays))
+            Text(stringResource(R.string.weekend_calls, stats.weekendCallsCount))
         }
     }
 }
 
 @Composable
-fun RealDaysOffCard(
-    realDaysOff: Int,
-    totalRecordedDays: Int,
-    calendarDaysOff: Int,
-    weekendCalls: Int,
-    period: StatsPeriod
-) {
-    val gradient = Brush.verticalGradient(
-        colors = listOf(
-            ColorRestDay.copy(alpha = 0.22f),
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
-    )
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("real_days_off_card"),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Box(
-            modifier = Modifier
-                .background(gradient)
-                .padding(20.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.BeachAccess,
-                            contentDescription = null,
-                            tint = ColorRestDay,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(
-                            text = "НАСТОЯЩИЕ ВЫХОДНЫЕ",
-                            style = MaterialTheme.typography.labelMedium,
-                            letterSpacing = 1.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = ColorRestDay.copy(alpha = 0.2f)
-                    ) {
-                        Text(
-                            text = period.title.uppercase(Locale.getDefault()),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ColorRestDay,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "$realDaysOff",
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Black,
-                        color = ColorRestDay
-                    )
-                    Text(
-                        text = when {
-                            realDaysOff % 10 == 1 && realDaysOff % 100 != 11 -> "день без работы"
-                            realDaysOff % 10 in 2..4 && realDaysOff % 100 !in 12..14 -> "дня без работы"
-                            else -> "дней без работы"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                }
-
-                Text(
-                    text = if (totalRecordedDays == 0) {
-                        "За выбранный период пока нет внесённых отметок."
-                    } else {
-                        "Дни с отметкой 0 рабочих часов среди $totalRecordedDays внесённых отметок за период."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // Sub-metrics row
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceAround
-                    ) {
-                        MetricItem(
-                            title = "Отмечено дней",
-                            value = "$totalRecordedDays дн."
-                        )
-                        MetricItem(
-                            title = "Вызовов в выходные",
-                            value = "$weekendCalls дн.",
-                            color = if (weekendCalls > 0) ColorOvertime else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
+private fun PeriodHoursSummaryCard(stats: StatisticsData) {
+    Card(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.period_summary), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            SummaryMetric(stringResource(R.string.worked), stringResource(R.string.hours_value, stats.totalWorked), MaterialTheme.colorScheme.primary, "stats_worked_value")
+            SummaryMetric(stringResource(R.string.planned_title), stringResource(R.string.hours_value, stats.totalPlanned), MaterialTheme.colorScheme.secondary)
+            val overtime = stats.totalOvertime.let { if (it > 0) "+$it" else "$it" }
+            SummaryMetric(stringResource(R.string.overtime), stringResource(R.string.signed_hours, overtime), if (stats.totalOvertime >= 0) ColorOvertime else ColorUndertime)
+            val average = String.format(Locale.forLanguageTag("ru"), "%.1f", stats.averageWorkedOnWorkdays)
+            SummaryMetric(stringResource(R.string.average_shift), stringResource(R.string.signed_hours, average), MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.worked_days, stats.daysWorkedCount), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 @Composable
-fun PeriodHoursSummaryCard(
-    totalWorked: Int,
-    totalPlanned: Int,
-    totalOvertime: Int,
-    averageWorked: Double,
-    daysWorked: Int
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Сводка рабочего времени",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SummaryBox(
-                    title = "Отработано",
-                    value = "$totalWorked ч",
-                    subtitle = "Факт за период",
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                SummaryBox(
-                    title = "План / Норма",
-                    value = "$totalPlanned ч",
-                    subtitle = "План отметок",
-                    accentColor = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                SummaryBox(
-                    title = "Переработка",
-                    value = if (totalOvertime > 0) "+$totalOvertime ч"
-                    else if (totalOvertime < 0) "$totalOvertime ч"
-                    else "0 ч",
-                    subtitle = if (totalOvertime >= 0) "В плюс" else "В минус",
-                    accentColor = if (totalOvertime >= 0) ColorOvertime else ColorUndertime,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Average daily hours
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(
-                            text = "Средняя длительность смены:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "По отработанным дням ($daysWorked смен)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Text(
-                        text = if (daysWorked > 0) {
-                            if (averageWorked % 1.0 == 0.0) "${averageWorked.toInt()} ч / день"
-                            else String.format(Locale.getDefault(), "%.1f ч / день", averageWorked)
-                        } else {
-                            "0 ч / день"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryBox(
-    title: String,
-    value: String,
-    subtitle: String,
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = accentColor
-            )
-            Text(
-                text = subtitle,
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun MetricItem(
-    title: String,
-    value: String,
-    color: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp
-        )
+private fun SummaryMetric(title: String, value: String, color: Color, tag: String = "") {
+    Column {
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.testTag(tag))
     }
 }

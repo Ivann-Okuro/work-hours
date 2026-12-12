@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,17 +36,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.AppSettings
+import com.example.R
 import com.example.data.model.WorkDayRecord
 import com.example.ui.theme.ColorOvertime
 import com.example.ui.theme.ColorRestDay
@@ -63,7 +67,8 @@ fun EditDayDialog(
     settings: AppSettings,
     onSave: (date: String, worked: Int, planned: Int, note: String) -> Unit,
     onDelete: (date: String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    busy: Boolean = false
 ) {
     val date = remember(dateStr) {
         try {
@@ -75,14 +80,15 @@ fun EditDayDialog(
 
     val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
     val defaultPlanned = if (isWeekend) settings.defaultWeekendPlanned else settings.defaultWeekdayPlanned
+    val standardHours = settings.defaultWeekdayPlanned
 
-    var workedHours by remember(existingRecord, dateStr) {
+    var workedHours by rememberSaveable(dateStr) {
         mutableIntStateOf(existingRecord?.workedHours ?: defaultPlanned)
     }
-    var plannedHours by remember(existingRecord, dateStr) {
+    var plannedHours by rememberSaveable(dateStr) {
         mutableIntStateOf(existingRecord?.plannedHours ?: defaultPlanned)
     }
-    var note by remember(existingRecord, dateStr) {
+    var note by rememberSaveable(dateStr) {
         mutableStateOf(existingRecord?.note ?: "")
     }
 
@@ -116,7 +122,7 @@ fun EditDayDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!busy) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier
             .padding(16.dp)
@@ -149,6 +155,7 @@ fun EditDayDialog(
         text = {
             Column(
                 modifier = Modifier
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -166,11 +173,11 @@ fun EditDayDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PresetChip(
-                        label = "Норма (8 ч)",
-                        isSelected = workedHours == 8 && plannedHours == 8,
+                        label = stringResource(R.string.preset_norm, standardHours),
+                        isSelected = workedHours == standardHours && plannedHours == standardHours,
                         onClick = {
-                            workedHours = 8
-                            plannedHours = 8
+                            workedHours = standardHours
+                            plannedHours = standardHours
                         }
                     )
                     PresetChip(
@@ -182,11 +189,11 @@ fun EditDayDialog(
                         }
                     )
                     PresetChip(
-                        label = "Отгул (0 ч из 8)",
-                        isSelected = workedHours == 0 && plannedHours == 8,
+                        label = stringResource(R.string.preset_time_off, standardHours),
+                        isSelected = workedHours == 0 && plannedHours == standardHours,
                         onClick = {
                             workedHours = 0
-                            plannedHours = 8
+                            plannedHours = standardHours
                         }
                     )
                 }
@@ -238,7 +245,7 @@ fun EditDayDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 text = "Влияние на счётчик:",
                                 style = MaterialTheme.typography.labelSmall,
@@ -278,7 +285,7 @@ fun EditDayDialog(
                 // Note / Details with updated prompt placeholder
                 OutlinedTextField(
                     value = note,
-                    onValueChange = { note = it },
+                    onValueChange = { if (it.length <= 100_000) note = it },
                     label = { Text("Заметка (жмур, концерт, информирование…)") },
                     placeholder = { Text("(жмур, концерт, информирование…)") },
                     modifier = Modifier
@@ -295,16 +302,18 @@ fun EditDayDialog(
                 onClick = {
                     onSave(dateStr, workedHours, plannedHours, note)
                 },
+                enabled = !busy,
                 modifier = Modifier.testTag("save_day_button")
             ) {
                 Text("Сохранить")
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (existingRecord != null) {
                     TextButton(
                         onClick = { onDelete(dateStr) },
+                        enabled = !busy,
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
@@ -316,14 +325,15 @@ fun EditDayDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Удалить")
+                        Text("Удалить", maxLines = 1, softWrap = false)
                     }
                 }
                 TextButton(
                     onClick = onDismiss,
+                    enabled = !busy,
                     modifier = Modifier.testTag("cancel_day_button")
                 ) {
-                    Text("Отмена")
+                    Text("Отмена", maxLines = 1, softWrap = false)
                 }
             }
         }

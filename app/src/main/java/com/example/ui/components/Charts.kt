@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,10 +77,9 @@ fun WorkHoursBarChart(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "График отработанных часов",
@@ -87,9 +88,9 @@ fun WorkHoursBarChart(
                 )
 
                 // Legend
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     LegendItem(color = ColorOvertime, label = "Переработка")
                     LegendItem(color = ColorStandard, label = "Норма")
@@ -101,14 +102,14 @@ fun WorkHoursBarChart(
 
             // Scrollable chart if many bars
             val scrollState = rememberScrollState()
-            val barWidth = if (dailyStats.size <= 7) 36.dp else 24.dp
+            val barWidth = (if (dailyStats.size <= 7) 36.dp else 32.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val barSpacing = if (dailyStats.size <= 7) 16.dp else 8.dp
             val totalContentWidth = (barWidth + barSpacing) * dailyStats.size + 32.dp
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
+                    .height(160.dp + 32.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
                     .horizontalScroll(scrollState)
             ) {
                 Column(modifier = Modifier.width(totalContentWidth)) {
@@ -301,9 +302,10 @@ fun DayDistributionCard(
             }
 
             // Stats breakdown rows
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StatPill(
                     color = ColorRestDay,
@@ -317,7 +319,7 @@ fun DayDistributionCard(
                 )
                 StatPill(
                     color = ColorStandard,
-                    title = "Норма (8ч)",
+                    title = "По плану",
                     count = "$standardDays дн."
                 )
                 StatPill(

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -48,11 +49,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.WorkDayRecord
+import com.example.R
+import com.example.ui.components.CountdownCard
 import com.example.ui.theme.ColorOvertime
 import com.example.ui.theme.ColorRestDay
 import com.example.ui.theme.ColorStandard
@@ -68,10 +73,11 @@ fun HomeScreen(
     uiState: MainUiState,
     onOpenEditForDate: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val today = remember { LocalDate.now() }
-    val todayStr = remember { today.format(DateTimeFormatter.ISO_LOCAL_DATE) }
+    val today = uiState.today
+    val todayStr = today.toString()
 
     val todayFormatted = remember(today) {
         val dayOfWeekRu = when (today.dayOfWeek) {
@@ -108,16 +114,19 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        IconButton(onClick = onOpenAbout, modifier = Modifier.testTag("music_note_button")) {
                         Icon(
                             imageVector = Icons.Default.MusicNote,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.open_about),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)
                         )
+                        }
                         Text(
                             text = "Рабочие часы",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 },
@@ -150,15 +159,16 @@ fun HomeScreen(
                 )
             }
         },
-        modifier = modifier
+        modifier = modifier,
+        containerColor = Color.Transparent
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp)
+            contentPadding = PaddingValues(top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 80.dp)
         ) {
             // HERO CARD: Cumulative Balance
             item {
@@ -179,12 +189,15 @@ fun HomeScreen(
                 )
             }
 
+            if (uiState.settings.countdownEnabled) {
+                item { CountdownCard(uiState.settings, uiState.today) }
+            }
+
             // RECENT LOGS SECTION
             item {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = "Последние отметки",
@@ -265,7 +278,7 @@ fun HeroBalanceCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             text = "ТЕКУЩИЙ БАЛАНС",
                             style = MaterialTheme.typography.labelSmall,
@@ -352,7 +365,8 @@ fun HeroBalanceCard(
                         Text(
                             text = "Текущая неделя: $thisWeekWorked ч из $weeklyNorm ч",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
                             text = "${(thisWeekWorked.toFloat() / weeklyNorm * 100).toInt()}%",
@@ -401,7 +415,7 @@ fun TodayActionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = "СЕГОДНЯ",
                         style = MaterialTheme.typography.labelSmall,
@@ -455,7 +469,7 @@ fun TodayActionCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 text = "Отработано: ${todayRecord.workedHours} ч (план: ${todayRecord.plannedHours} ч)",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -580,6 +594,7 @@ fun RecordRowCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -590,7 +605,7 @@ fun RecordRowCard(
                         .background(deltaColor, CircleShape)
                 )
 
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = formattedDate,
                         style = MaterialTheme.typography.bodyMedium,

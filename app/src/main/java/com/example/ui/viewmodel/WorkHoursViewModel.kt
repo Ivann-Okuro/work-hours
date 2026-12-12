@@ -1,331 +1,224 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.example.R
+import com.example.data.backup.BackupFiles
+import com.example.data.backup.BackupTooLargeException
+import com.example.data.backup.InvalidBackupException
+import com.example.data.backup.UnsupportedBackupException
+import com.example.data.backup.WorkHoursBackup
 import com.example.data.database.AppDatabase
 import com.example.data.model.AppSettings
 import com.example.data.model.WorkDayRecord
 import com.example.data.repository.WorkHoursRepository
 import com.example.notification.WorkReminderScheduler
 import com.example.widget.WorkHoursWidgetProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 
-enum class StatsPeriod(val title: String) {
-    WEEK("Неделя"),
-    MONTH("Месяц"),
-    YEAR("Год")
-}
-
-data class DailyStat(
-    val date: LocalDate,
-    val dayLabel: String,
-    val worked: Int,
-    val planned: Int,
-    val isWeekend: Boolean,
-    val isRealDayOff: Boolean,
-    val note: String
-)
-
-data class StatisticsData(
-    val totalWorked: Int = 0,
-    val totalPlanned: Int = 0,
-    val totalOvertime: Int = 0,
-    val realDaysOffCount: Int = 0,
-    val totalRecordedDays: Int = 0,
-    val calendarDaysOffCount: Int = 0,
-    val weekendCallsCount: Int = 0,
-    val daysWorkedCount: Int = 0,
-    val averageWorkedOnWorkdays: Double = 0.0,
-    val dailyList: List<DailyStat> = emptyList()
+data class TransferState(
+    val busy: Boolean = false,
+    val pendingImport: WorkHoursBackup? = null,
+    val message: String? = null
 )
 
 data class MainUiState(
     val allRecords: List<WorkDayRecord> = emptyList(),
     val settings: AppSettings = AppSettings(),
     val cumulativeBalance: Int = 0,
+    val today: LocalDate = LocalDate.now(),
     val todayRecord: WorkDayRecord? = null,
     val thisWeekWorked: Int = 0,
     val thisWeekPlanned: Int = 0,
     val thisWeekOvertime: Int = 0,
     val currentMonth: YearMonth = YearMonth.now(),
     val statsPeriod: StatsPeriod = StatsPeriod.MONTH,
+    val statsReferenceDate: LocalDate = LocalDate.now(),
     val statsData: StatisticsData = StatisticsData(),
     val editingDate: String? = null,
-    val isSettingsOpen: Boolean = false
+    val isSettingsOpen: Boolean = false,
+    val transfer: TransferState = TransferState(),
+    val isLoaded: Boolean = false
 )
 
-class WorkHoursViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repository: WorkHoursRepository
-
-    init {
-        val db = AppDatabase.getDatabase(application)
-        repository = WorkHoursRepository(db.workDayDao(), db.appSettingsDao())
-    }
-
-    private val _currentMonth = MutableStateFlow(YearMonth.now())
-    private val _statsPeriod = MutableStateFlow(StatsPeriod.MONTH)
-    private val _editingDate = MutableStateFlow<String?>(null)
-    private val _isSettingsOpen = MutableStateFlow(false)
-
-    private data class FilterState(
-        val currentMonth: YearMonth,
-        val statsPeriod: StatsPeriod,
+class WorkHoursViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
+    private val repository = WorkHoursRepository(AppDatabase.getDatabase(application))
+    private val backupFiles = BackupFiles(application.contentResolver)
+    private data class Filters(
+        val month: YearMonth,
+        val period: StatsPeriod,
+        val referenceDate: LocalDate,
         val editingDate: String?,
-        val isSettingsOpen: Boolean
+        val settingsOpen: Boolean
     )
-
-    private val filterState = combine(
-        _currentMonth,
-        _statsPeriod,
-        _editingDate,
-        _isSettingsOpen
-    ) { currentMonth, statsPeriod, editingDate, isSettingsOpen ->
-        FilterState(currentMonth, statsPeriod, editingDate, isSettingsOpen)
+    private val filters = MutableStateFlow(Filters(
+        month = savedState.get<String>("month")?.let(YearMonth::parse) ?: YearMonth.now(),
+        period = savedState.get<String>("period")?.let(StatsPeriod::valueOf) ?: StatsPeriod.MONTH,
+        referenceDate = savedState.get<String>("referenceDate")?.let(LocalDate::parse) ?: LocalDate.now(),
+        editingDate = savedState["editingDate"],
+        settingsOpen = savedState["settingsOpen"] ?: false
+    ))
+    private val transfer = MutableStateFlow(TransferState())
+    private val today = flow {
+        while (true) {
+            emit(LocalDate.now())
+            delay(60_000)
+        }
     }
 
     val uiState: StateFlow<MainUiState> = combine(
-        repository.allRecords,
-        repository.settings,
-        filterState
-    ) { records, settings, filters ->
-        val currentMonth = filters.currentMonth
-        val statsPeriod = filters.statsPeriod
-        val editingDate = filters.editingDate
-        val isSettingsOpen = filters.isSettingsOpen
-
-        val initialBalance = settings.initialBalanceHours
-        val cumulativeBalance = initialBalance + records.sumOf { it.delta }
-
-        val today = LocalDate.now()
-        val todayStr = today.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val todayRecord = records.find { it.date == todayStr }
-
-        // This week calculation (Monday to Sunday)
-        val startOfWeek = today.with(DayOfWeek.MONDAY)
-        val endOfWeek = today.with(DayOfWeek.SUNDAY)
-        val startOfWeekStr = startOfWeek.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val endOfWeekStr = endOfWeek.format(DateTimeFormatter.ISO_LOCAL_DATE)
-
-        val thisWeekRecords = records.filter { it.date in startOfWeekStr..endOfWeekStr }
-        val thisWeekWorked = thisWeekRecords.sumOf { it.workedHours }
-        val thisWeekPlanned = thisWeekRecords.sumOf { it.plannedHours }
-        val thisWeekOvertime = thisWeekWorked - thisWeekPlanned
-
-        // Statistics calculation for the selected period
-        val stats = calculateStats(records, statsPeriod, today)
-
+        repository.allRecords, repository.settings, filters, transfer, today
+    ) { records, settings, f, transferState, date ->
+        val week = calculateStats(records, StatsPeriod.WEEK, date)
         MainUiState(
             allRecords = records,
             settings = settings,
-            cumulativeBalance = cumulativeBalance,
-            todayRecord = todayRecord,
-            thisWeekWorked = thisWeekWorked,
-            thisWeekPlanned = thisWeekPlanned,
-            thisWeekOvertime = thisWeekOvertime,
-            currentMonth = currentMonth,
-            statsPeriod = statsPeriod,
-            statsData = stats,
-            editingDate = editingDate,
-            isSettingsOpen = isSettingsOpen
+            cumulativeBalance = settings.initialBalanceHours + records.sumOf { it.delta },
+            today = date,
+            todayRecord = records.find { it.date == date.toString() },
+            thisWeekWorked = week.totalWorked,
+            thisWeekPlanned = week.totalPlanned,
+            thisWeekOvertime = week.totalOvertime,
+            currentMonth = f.month,
+            statsPeriod = f.period,
+            statsReferenceDate = f.referenceDate,
+            statsData = calculateStats(records, f.period, f.referenceDate),
+            editingDate = f.editingDate,
+            isSettingsOpen = f.settingsOpen,
+            transfer = transferState,
+            isLoaded = true
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = MainUiState()
-    )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiState())
 
-    private fun calculateStats(
-        records: List<WorkDayRecord>,
-        period: StatsPeriod,
-        referenceDate: LocalDate
-    ): StatisticsData {
-        val (startDate, endDate) = when (period) {
-            StatsPeriod.WEEK -> {
-                val start = referenceDate.with(DayOfWeek.MONDAY)
-                val end = referenceDate.with(DayOfWeek.SUNDAY)
-                Pair(start, end)
-            }
-            StatsPeriod.MONTH -> {
-                val start = referenceDate.withDayOfMonth(1)
-                val end = referenceDate.withDayOfMonth(referenceDate.lengthOfMonth())
-                Pair(start, end)
-            }
-            StatsPeriod.YEAR -> {
-                val start = referenceDate.withDayOfYear(1)
-                val end = referenceDate.withDayOfYear(referenceDate.lengthOfYear())
-                Pair(start, end)
-            }
+    private fun changeFilters(value: Filters) {
+        filters.value = value
+        savedState["month"] = value.month.toString()
+        savedState["period"] = value.period.name
+        savedState["referenceDate"] = value.referenceDate.toString()
+        savedState["editingDate"] = value.editingDate
+        savedState["settingsOpen"] = value.settingsOpen
+    }
+
+    fun openEditForDate(date: String) = changeFilters(filters.value.copy(editingDate = date))
+    fun closeEditDialog() = changeFilters(filters.value.copy(editingDate = null))
+    fun openSettings() = changeFilters(filters.value.copy(settingsOpen = true))
+    fun closeSettings() = changeFilters(filters.value.copy(settingsOpen = false))
+    fun setMonth(month: YearMonth) = changeFilters(filters.value.copy(month = month))
+    fun previousMonth() = setMonth(filters.value.month.minusMonths(1))
+    fun nextMonth() = setMonth(filters.value.month.plusMonths(1))
+    fun setStatsPeriod(period: StatsPeriod) = changeFilters(filters.value.copy(period = period))
+    fun setStatsDate(date: LocalDate) = changeFilters(filters.value.copy(referenceDate = date))
+
+    fun shiftStatsPeriod(amount: Long) {
+        val f = filters.value
+        val start = periodBounds(f.period, f.referenceDate).first
+        val date = when (f.period) {
+            StatsPeriod.WEEK -> start.plusWeeks(amount)
+            StatsPeriod.MONTH -> start.plusMonths(amount)
+            StatsPeriod.YEAR -> start.plusYears(amount)
         }
+        if (date.year in 1900..2199) setStatsDate(date)
+    }
 
-        val startStr = startDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val endStr = endDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+    fun saveRecord(date: String, workedHours: Int, plannedHours: Int, note: String) = runOperation {
+        require(workedHours in 0..24 && plannedHours in 0..24 && note.length <= 100_000)
+        val old = repository.getRecordByDateSync(date)
+        repository.saveRecord(WorkDayRecord(
+            date, workedHours, plannedHours, note.trim(), old?.tag ?: "", System.currentTimeMillis()
+        ))
+        closeEditDialog()
+        updateWidget()
+    }
 
-        // Only consider records that exist in the period
-        val periodRecords = records.filter { it.date in startStr..endStr }.sortedBy { it.date }
+    fun deleteRecord(date: String) = runOperation {
+        repository.deleteRecord(date)
+        closeEditDialog()
+        updateWidget()
+    }
 
-        if (periodRecords.isEmpty()) {
-            return StatisticsData()
+    fun updateSettings(settings: AppSettings, closeDialog: Boolean = true) = runOperation {
+        repository.saveSettings(settings)
+        applySettings(settings)
+        if (closeDialog) closeSettings()
+    }
+
+    fun exportBackup(uri: Uri) = runOperation {
+        backupFiles.write(uri, repository.createBackup())
+        showMessage(R.string.export_success)
+    }
+
+    fun readBackup(uri: Uri) = runOperation {
+        val backup = backupFiles.read(uri)
+        transfer.value = transfer.value.copy(pendingImport = backup)
+    }
+
+    fun cancelImport() {
+        if (!transfer.value.busy) transfer.value = transfer.value.copy(pendingImport = null)
+    }
+
+    fun confirmImport() {
+        val backup = transfer.value.pendingImport ?: return
+        runOperation {
+            withContext(Dispatchers.IO) { repository.importBackup(backup) }
+            applySettings(backup.settings)
+            transfer.value = transfer.value.copy(pendingImport = null)
+            closeSettings()
+            showMessage(R.string.import_success, backup.records.size)
         }
+    }
 
-        val dailyList = mutableListOf<DailyStat>()
-        var totalWorked = 0
-        var totalPlanned = 0
-        var realDaysOffCount = 0
-        var calendarDaysOffCount = 0
-        var weekendCallsCount = 0
-        var daysWorkedCount = 0
+    fun clearMessage() { transfer.value = transfer.value.copy(message = null) }
+    fun filePickerUnavailable() = showMessage(R.string.file_picker_unavailable)
 
-        for (record in periodRecords) {
-            val date = try {
-                LocalDate.parse(record.date, DateTimeFormatter.ISO_LOCAL_DATE)
+    private fun showMessage(id: Int, vararg arguments: Any) {
+        transfer.value = transfer.value.copy(message = getApplication<Application>().getString(id, *arguments))
+    }
+
+    private fun runOperation(action: suspend () -> Unit) {
+        if (transfer.value.busy) return
+        transfer.value = transfer.value.copy(busy = true, message = null)
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                continue
+                showMessage(when (e) {
+                    is UnsupportedBackupException -> R.string.backup_unsupported
+                    is InvalidBackupException -> R.string.backup_invalid
+                    is BackupTooLargeException -> R.string.backup_too_large
+                    else -> R.string.operation_failed
+                })
+            } finally {
+                transfer.value = transfer.value.copy(busy = false)
             }
-
-            val isWeekend = (date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY)
-            if (isWeekend) calendarDaysOffCount++
-
-            totalWorked += record.workedHours
-            totalPlanned += record.plannedHours
-
-            if (record.workedHours == 0) {
-                realDaysOffCount++
-            } else {
-                daysWorkedCount++
-                if (isWeekend) {
-                    weekendCallsCount++
-                }
-            }
-
-            val dayLabel = when (period) {
-                StatsPeriod.WEEK -> when (date.dayOfWeek) {
-                    DayOfWeek.MONDAY -> "Пн"
-                    DayOfWeek.TUESDAY -> "Вт"
-                    DayOfWeek.WEDNESDAY -> "Ср"
-                    DayOfWeek.THURSDAY -> "Чт"
-                    DayOfWeek.FRIDAY -> "Пт"
-                    DayOfWeek.SATURDAY -> "Сб"
-                    DayOfWeek.SUNDAY -> "Вс"
-                }
-                StatsPeriod.MONTH -> "${date.dayOfMonth}"
-                StatsPeriod.YEAR -> "${date.dayOfMonth}.${date.monthValue}"
-            }
-
-            dailyList.add(
-                DailyStat(
-                    date = date,
-                    dayLabel = dayLabel,
-                    worked = record.workedHours,
-                    planned = record.plannedHours,
-                    isWeekend = isWeekend,
-                    isRealDayOff = record.workedHours == 0,
-                    note = record.note
-                )
-            )
-        }
-
-        val totalOvertime = totalWorked - totalPlanned
-        val avgWorked = if (daysWorkedCount > 0) totalWorked.toDouble() / daysWorkedCount else 0.0
-
-        return StatisticsData(
-            totalWorked = totalWorked,
-            totalPlanned = totalPlanned,
-            totalOvertime = totalOvertime,
-            realDaysOffCount = realDaysOffCount,
-            totalRecordedDays = periodRecords.size,
-            calendarDaysOffCount = calendarDaysOffCount,
-            weekendCallsCount = weekendCallsCount,
-            daysWorkedCount = daysWorkedCount,
-            averageWorkedOnWorkdays = avgWorked,
-            dailyList = dailyList
-        )
-    }
-
-    fun openEditForDate(date: String) {
-        _editingDate.value = date
-    }
-
-    fun closeEditDialog() {
-        _editingDate.value = null
-    }
-
-    fun openSettings() {
-        _isSettingsOpen.value = true
-    }
-
-    fun closeSettings() {
-        _isSettingsOpen.value = false
-    }
-
-    fun setMonth(yearMonth: YearMonth) {
-        _currentMonth.value = yearMonth
-    }
-
-    fun nextMonth() {
-        _currentMonth.value = _currentMonth.value.plusMonths(1)
-    }
-
-    fun previousMonth() {
-        _currentMonth.value = _currentMonth.value.minusMonths(1)
-    }
-
-    fun setStatsPeriod(period: StatsPeriod) {
-        _statsPeriod.value = period
-    }
-
-    fun saveRecord(date: String, workedHours: Int, plannedHours: Int, note: String) {
-        viewModelScope.launch {
-            val record = WorkDayRecord(
-                date = date,
-                workedHours = workedHours,
-                plannedHours = plannedHours,
-                note = note.trim(),
-                tag = "",
-                updatedAt = System.currentTimeMillis()
-            )
-            repository.saveRecord(record)
-            updateWidget()
         }
     }
 
-    fun deleteRecord(date: String) {
-        viewModelScope.launch {
-            repository.deleteRecord(date)
-            updateWidget()
-        }
-    }
-
-    fun updateSettings(settings: AppSettings) {
-        viewModelScope.launch {
-            repository.saveSettings(settings)
-            // Reschedule reminder alarm
-            val context = getApplication<Application>()
-            if (settings.eveningReminderEnabled) {
-                WorkReminderScheduler.scheduleDailyReminder(
-                    context = context,
-                    hour = settings.reminderHour,
-                    minute = settings.reminderMinute
-                )
-            } else {
-                WorkReminderScheduler.cancelReminder(context)
-            }
-            updateWidget()
-        }
-    }
-
-    private fun updateWidget() {
+    private fun applySettings(settings: AppSettings) {
         val context = getApplication<Application>()
-        WorkHoursWidgetProvider.updateAllWidgets(context)
+        if (settings.eveningReminderEnabled) {
+            WorkReminderScheduler.scheduleDailyReminder(context, settings.reminderHour, settings.reminderMinute)
+        } else {
+            WorkReminderScheduler.cancelReminder(context)
+        }
+        updateWidget()
     }
+
+    private fun updateWidget() = WorkHoursWidgetProvider.updateAllWidgets(getApplication())
 }
