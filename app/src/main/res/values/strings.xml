@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Рабочие часы</string>
+    <string name="widget_title">Баланс переработок</string>
+    <string name="widget_today">Сегодня</string>
+    <string name="notification_channel_name">Напоминания о рабочих часах</string>
+    <string name="notification_channel_desc">Ежедневное напоминание о внесении отработанных часов</string>
+    <string name="notification_title">Не забудьте отметить часы</string>
+    <string name="notification_text">Отметьте отработанное время за сегодня, чтобы баланс был точным.</string>
+</resources>

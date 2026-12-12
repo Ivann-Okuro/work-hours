@@ -1,0 +1,16 @@
+package com.example.data.model
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "app_settings")
+data class AppSettings(
+    @PrimaryKey val id: Int = 1,
+    val initialBalanceHours: Int = 0,
+    val weeklyNormHours: Int = 40,
+    val defaultWeekdayPlanned: Int = 8,
+    val defaultWeekendPlanned: Int = 0,
+    val eveningReminderEnabled: Boolean = false,
+    val reminderHour: Int = 20,
+    val reminderMinute: Int = 0
+)
