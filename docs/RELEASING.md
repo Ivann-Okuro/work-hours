@@ -1,14 +1,14 @@
 # Выпуск обновлений
 
-Версия приложения и `versionCode` задаются только в `version.properties`. Имя релиза и тег имеют вид `v0.2.3`, APK — `work-hours-0.2.3.apk`. Основная ветка — `main`.
+Версия приложения и `versionCode` задаются только в `version.properties`. Имя релиза и тег имеют вид `v0.3.0`, APK — `work-hours-0.3.0.apk`. Основная ветка — `main`.
 
 ## Совместимость обновлений
 
 - Пакет: `com.aistudio.workhours.orchtk`.
 - База: `work_hours_database`, сейчас Room schema **4**. Обновления базы выполняются миграциями без удаления записей.
-- `versionCode` всегда растёт: для `0.2.3` он равен **4**; следующий выпуск должен иметь минимум **5**, даже если название версии меняется.
+- `versionCode` всегда растёт: для `0.3.0` он равен **5**; следующий выпуск должен иметь минимум **6**, даже если название версии меняется.
 - Сертификат подписи SHA-256 хранится в `signing-certificate.sha256`. Это публичный отпечаток, не ключ.
-- Выпуск `0.2.3` использует прежний постоянный **ключ разработки** и debug-вариант APK для совместимости с установленными локальными версиями. Это готовая сборка для прямой установки, не сборка для Google Play.
+- Выпуск `0.3.0` использует прежний постоянный **ключ разработки** и debug-вариант APK для совместимости с установленными локальными версиями. Это готовая сборка для прямой установки, не сборка для Google Play.
 
 Ключ хранится вне репозитория в `ANDROID_USER_HOME/debug.keystore`. В среде владельца это общая папка `.tools/android-user` рабочей среды AndroidDev. Не удаляйте и не пересоздавайте этот файл; храните защищённую резервную копию отдельно. На другом компьютере восстановите прежний ключ вне клона и укажите `WORK_HOURS_ANDROID_USER_HOME` для `build.cmd`. Не добавляйте ключ в Git и артефакты Actions.
 
@@ -28,16 +28,16 @@
 
 ```sh
 git push origin main
-git tag -a v0.2.3 -m "Рабочие часы 0.2.3"
-git push origin v0.2.3
+git tag -a v0.3.0 -m "Рабочие часы 0.3.0"
+git push origin v0.3.0
 ```
 
-Замените `0.2.3` на новую версию и укажите фактическую папку артефактов:
+Замените `0.3.0` на новую версию и укажите фактическую папку артефактов:
 
 ```powershell
 $artifactDir = 'build/distributions'
-gh release create v0.2.3 "$artifactDir/work-hours-0.2.3.apk" "$artifactDir/SHA256SUMS.txt" --repo Ivann-Okuro/work-hours --verify-tag --title 'Рабочие часы 0.2.3' --notes-file docs/releases/0.2.3.md
-gh release view v0.2.3 --repo Ivann-Okuro/work-hours --json url,tagName,isDraft,assets
+gh release create v0.3.0 "$artifactDir/work-hours-0.3.0.apk" "$artifactDir/SHA256SUMS.txt" --repo Ivann-Okuro/work-hours --verify-tag --title 'Рабочие часы 0.3.0' --notes-file docs/releases/0.3.0.md
+gh release view v0.3.0 --repo Ivann-Okuro/work-hours --json url,tagName,isDraft,assets
 ```
 
 В AndroidDev `$artifactDir` указывает на общую `build/work-hours`. После публикации сверьте размер и SHA-256 скачанного APK с локальным. Ссылка «Скачать APK» в README ведёт на latest release и не требует изменения для каждого выпуска.
