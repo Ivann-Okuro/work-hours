@@ -46,7 +46,6 @@
     <string name="countdown_hint">Дни до отпуска считаются по календарю. Неполный месяц до дембеля округляется вверх; в день события счётчик равен нулю.</string>
     <string name="vacation_label">До отпуска осталось</string>
     <string name="demobilization_label">До дембеля осталось</string>
-    <string name="countdown_setup">Задайте дату в настройках</string>
     <plurals name="days_remaining">
         <item quantity="one">%d день</item>
         <item quantity="few">%d дня</item>
@@ -100,6 +99,7 @@
         <item>Сентябрь</item><item>Октябрь</item><item>Ноябрь</item><item>Декабрь</item>
     </string-array>
     <string name="calendar_title">Календарь смен</string>
+    <string name="calendar_hours">%1$dч</string>
     <string name="today">Сегодня</string>
     <string name="previous_month">Предыдущий месяц</string>
     <string name="next_month">Следующий месяц</string>

@@ -191,8 +191,9 @@ fun HomeScreen(
                 )
             }
 
-            if (uiState.settings.countdownEnabled) {
-                item { CountdownCard(uiState.settings, uiState.today) }
+            val settings = uiState.settings
+            if (settings.countdownEnabled && (settings.vacationDate != null || settings.demobilizationDate != null)) {
+                item { CountdownCard(settings, today) }
             }
 
             // RECENT LOGS SECTION

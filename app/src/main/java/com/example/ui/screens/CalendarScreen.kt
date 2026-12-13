@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
@@ -206,10 +207,17 @@ private fun DayCell(date: LocalDate, record: WorkDayRecord?, isSelected: Boolean
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(date.dayOfMonth.toString(), fontSize = 14.sp, fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (date.dayOfWeek.value >= 6) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface)
+            color = MaterialTheme.colorScheme.onSurface)
         if (record != null) {
-            Text(record.workedHours.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color,
-                modifier = Modifier.background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp)).padding(horizontal = 3.dp, vertical = 2.dp))
+            Text(
+                stringResource(R.string.calendar_hours, record.workedHours),
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp),
+                maxLines = 1,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                modifier = Modifier.background(color.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 2.dp, vertical = 2.dp)
+            )
         }
     }
 }
