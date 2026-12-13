@@ -33,5 +33,6 @@ debug.keystore
 /backups/
 /exports/
 work-hours-backup*.json
+work-hours.json
 *.hprof
 /.tools/

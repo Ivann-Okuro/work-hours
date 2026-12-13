@@ -15,6 +15,12 @@ import com.example.data.database.AppDatabase
 import com.example.data.model.AppSettings
 import com.example.data.model.WorkDayRecord
 import com.example.data.repository.WorkHoursRepository
+import com.example.data.storage.FolderConflict
+import com.example.data.storage.FolderIssue
+import com.example.data.storage.FolderStatus
+import com.example.data.storage.FolderUnavailable
+import com.example.data.storage.InvalidJournal
+import com.example.data.storage.JournalStorage
 import com.example.notification.WorkReminderScheduler
 import com.example.widget.WorkHoursWidgetProvider
 import kotlinx.coroutines.CancellationException
@@ -34,8 +40,16 @@ import java.time.YearMonth
 data class TransferState(
     val busy: Boolean = false,
     val pendingImport: WorkHoursBackup? = null,
+    val folder: FolderStatus = FolderStatus(),
+    val conflict: FolderConflict? = null,
     val message: String? = null
 )
+
+val FolderIssue.messageId: Int get() = when (this) {
+    FolderIssue.UNAVAILABLE -> R.string.storage_unavailable
+    FolderIssue.CHANGED -> R.string.storage_changed
+    FolderIssue.INVALID -> R.string.storage_invalid
+}
 
 data class MainUiState(
     val allRecords: List<WorkDayRecord> = emptyList(),
@@ -59,6 +73,7 @@ data class MainUiState(
 class WorkHoursViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     private val repository = WorkHoursRepository(AppDatabase.getDatabase(application))
     private val backupFiles = BackupFiles(application.contentResolver)
+    private val storage = JournalStorage(application, repository)
     private data class Filters(
         val month: YearMonth,
         val period: StatsPeriod,
@@ -74,6 +89,10 @@ class WorkHoursViewModel(application: Application, private val savedState: Saved
         settingsOpen = savedState["settingsOpen"] ?: false
     ))
     private val transfer = MutableStateFlow(TransferState())
+    init {
+        runOperation { syncFolder() }
+    }
+
     private val today = flow {
         while (true) {
             emit(LocalDate.now())
@@ -135,7 +154,7 @@ class WorkHoursViewModel(application: Application, private val savedState: Saved
         if (date.year in 1900..2199) setStatsDate(date)
     }
 
-    fun saveRecord(date: String, workedHours: Int, plannedHours: Int, note: String) = runOperation {
+    fun saveRecord(date: String, workedHours: Int, plannedHours: Int, note: String) = saveLocally {
         require(workedHours in 0..24 && plannedHours in 0..24 && note.length <= 100_000)
         val old = repository.getRecordByDateSync(date)
         repository.saveRecord(WorkDayRecord(
@@ -145,16 +164,44 @@ class WorkHoursViewModel(application: Application, private val savedState: Saved
         updateWidget()
     }
 
-    fun deleteRecord(date: String) = runOperation {
+    fun deleteRecord(date: String) = saveLocally {
         repository.deleteRecord(date)
         closeEditDialog()
         updateWidget()
     }
 
-    fun updateSettings(settings: AppSettings, closeDialog: Boolean = true) = runOperation {
-        repository.saveSettings(settings)
-        applySettings(settings)
-        if (closeDialog) closeSettings()
+    fun setSnow(enabled: Boolean) = saveLocally {
+        repository.saveSettings(repository.getSettingsSync().copy(snowEnabled = enabled))
+    }
+
+    fun updateSettings(settings: AppSettings, tree: Uri?) = configureFolder(settings, tree)
+
+    fun resolveConflict(merge: Boolean) {
+        val conflict = transfer.value.conflict ?: return
+        configureFolder(conflict.settings, conflict.tree, conflict.revision, merge)
+    }
+
+    fun cancelConflict() {
+        if (!transfer.value.busy) transfer.value = transfer.value.copy(conflict = null)
+    }
+
+    private fun configureFolder(settings: AppSettings, tree: Uri?, revision: String? = null, merge: Boolean = false) = runOperation {
+        transfer.value = transfer.value.copy(conflict = null)
+        val saved = storage.configure(tree, settings, revision, merge)
+        transfer.value = transfer.value.copy(folder = FolderStatus(tree))
+        applySettings(saved)
+        closeSettings()
+    }
+
+    private fun saveLocally(change: suspend () -> Unit) = runOperation {
+        change()
+        syncFolder()
+    }
+
+    private suspend fun syncFolder() {
+        val status = storage.sync()
+        transfer.value = transfer.value.copy(folder = status)
+        status.issue?.let { showMessage(it.messageId) }
     }
 
     fun exportBackup(uri: Uri) = runOperation {
@@ -173,7 +220,7 @@ class WorkHoursViewModel(application: Application, private val savedState: Saved
 
     fun confirmImport() {
         val backup = transfer.value.pendingImport ?: return
-        runOperation {
+        saveLocally {
             withContext(Dispatchers.IO) { repository.importBackup(backup) }
             applySettings(backup.settings)
             transfer.value = transfer.value.copy(pendingImport = null)
@@ -197,8 +244,12 @@ class WorkHoursViewModel(application: Application, private val savedState: Saved
                 action()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: FolderConflict) {
+                transfer.value = transfer.value.copy(conflict = e)
             } catch (e: Exception) {
                 showMessage(when (e) {
+                    is InvalidJournal -> R.string.storage_invalid
+                    is FolderUnavailable -> R.string.storage_failed
                     is UnsupportedBackupException -> R.string.backup_unsupported
                     is InvalidBackupException -> R.string.backup_invalid
                     is BackupTooLargeException -> R.string.backup_too_large

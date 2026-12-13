@@ -4,7 +4,7 @@ New-Item -ItemType Directory -Path $WorkHoursPreviews -Force | Out-Null
 Push-Location -LiteralPath $WorkHoursBuildPath
 try {
     $WorkHoursPreviewArguments = @()
-    foreach ($WorkHoursMethod in @('CalendarPreviews', 'HomePreview', 'EmptyHomePreview', 'StatisticsPreview', 'SettingsPreview', 'EditPreview')) {
+    foreach ($WorkHoursMethod in @('CalendarPreviews', 'HomePreview', 'EmptyHomePreview', 'StatisticsPreview', 'SettingsPreview', 'FolderPreview', 'EditPreview')) {
         $WorkHoursPreviewArguments += @('--fqn', "com.example.ui.PreviewsKt.$WorkHoursMethod")
     }
     & $AndroidCliPath --sdk $env:ANDROID_HOME preview render app --component-tree --output $WorkHoursPreviews @WorkHoursPreviewArguments

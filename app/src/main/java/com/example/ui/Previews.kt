@@ -3,15 +3,20 @@ package com.example.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.example.data.model.AppSettings
 import com.example.data.model.WorkDayRecord
+import com.example.data.storage.FolderStatus
 import com.example.ui.components.EditDayDialog
 import com.example.ui.components.SettingsDialog
 import com.example.ui.components.SnowBackground
+import com.example.ui.components.StorageOptions
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.StatisticsScreen
@@ -84,6 +89,18 @@ fun StatisticsPreview() {
 @Composable
 fun SettingsPreview() {
     MyApplicationTheme(dynamicColor = false) { SettingsDialog(previewState().settings, {}, {}) }
+}
+
+@Preview(name = "Folder", widthDp = 320, heightDp = 420, locale = "ru")
+@Preview(name = "Folder large font", widthDp = 300, heightDp = 630, fontScale = 1.5f, uiMode = 0x20, locale = "ru")
+@Composable
+fun FolderPreview() {
+    MyApplicationTheme {
+        Box(Modifier.fillMaxSize().padding(16.dp)) {
+            val folder = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FWorkHours".toUri()
+            StorageOptions(FolderStatus(), folder, {}, {}, true)
+        }
+    }
 }
 
 @Preview(name = "Edit narrow", widthDp = 320, heightDp = 800, fontScale = 1.5f, locale = "ru")

@@ -1,9 +1,12 @@
 package com.example.ui.components
 
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -40,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AppSettings
 import com.example.data.model.ThemeMode
+import com.example.data.storage.FolderStatus
+import com.example.ui.viewmodel.messageId
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -50,7 +55,11 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
     onExport: () -> Unit = {},
     onImport: () -> Unit = {},
-    busy: Boolean = false
+    busy: Boolean = false,
+    folder: FolderStatus = FolderStatus(),
+    selectedTree: Uri? = folder.tree,
+    onUseInternal: () -> Unit = {},
+    onChooseFolder: () -> Unit = {}
 ) {
     var themeMode by rememberSaveable { mutableStateOf(currentSettings.themeMode.name) }
     var balance by rememberSaveable { mutableStateOf(currentSettings.initialBalanceHours.toString()) }
@@ -112,6 +121,8 @@ fun SettingsDialog(
                     Text(stringResource(R.string.countdown_hint), style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider()
+                StorageOptions(folder, selectedTree, onUseInternal, onChooseFolder, !busy)
+                HorizontalDivider()
                 Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.backup_hint), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onExport, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("export_button")) {
@@ -159,6 +170,42 @@ fun SettingsDialog(
     }
     if (showTimePicker) {
         ReminderTimePicker(hour, minute, { h, m -> hour = h; minute = m; showTimePicker = false }, { showTimePicker = false })
+    }
+}
+
+@Composable
+internal fun StorageOptions(folder: FolderStatus, selectedTree: Uri?, onUseInternal: () -> Unit, onChooseFolder: () -> Unit, enabled: Boolean) {
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.storage_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.storage_hint), style = MaterialTheme.typography.bodySmall)
+        StorageChoice(R.string.storage_internal, selectedTree == null, enabled, "storage_internal", onUseInternal)
+        StorageChoice(R.string.storage_custom, selectedTree != null, enabled, "storage_custom", onChooseFolder)
+        if (selectedTree != null) {
+            val folderName = DocumentsContract.getTreeDocumentId(selectedTree).removePrefix("primary:")
+            Text(stringResource(R.string.storage_selected, folderName), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.storage_custom_hint), style = MaterialTheme.typography.bodySmall)
+            if (folder.tree == selectedTree) folder.issue?.let {
+                Text(stringResource(it.messageId), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            OutlinedButton(onClick = onChooseFolder, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.storage_change))
+            }
+        } else if (folder.tree != null) {
+            Text(stringResource(R.string.storage_disconnect_hint), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun StorageChoice(label: Int, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Text(stringResource(label))
     }
 }
 

@@ -58,6 +58,22 @@
         <item quantity="many">%d месяцев</item>
         <item quantity="other">%d месяца</item>
     </plurals>
+    <string name="storage_title">Хранение данных</string>
+    <string name="storage_internal">В приложении (по умолчанию)</string>
+    <string name="storage_custom">Своя папка</string>
+    <string name="storage_change">Сменить папку</string>
+    <string name="storage_hint">В выбранной папке появится work-hours.json со сменами, заметками и настройками. Файл обновляется автоматически.</string>
+    <string name="storage_selected">%1$s / work-hours.json</string>
+    <string name="storage_custom_hint">Рабочая копия останется в приложении, чтобы вы могли вносить часы и без доступа к папке.</string>
+    <string name="storage_disconnect_hint">После применения приложение прекратит обновлять файл в прежней папке. Сам файл останется на месте.</string>
+    <string name="storage_unavailable">Данные сохранены в приложении. Не удалось обновить файл. Выберите папку заново в настройках или проверьте свободное место.</string>
+    <string name="storage_changed">Файл work-hours.json изменён вне приложения. Откройте настройки и нажмите «Применить», чтобы выбрать, какие данные сохранить.</string>
+    <string name="storage_invalid">В папке уже есть файл work-hours.json, который не удалось прочитать как журнал. Переименуйте его или выберите другую папку.</string>
+    <string name="storage_failed">Не удалось подключить папку. Проверьте доступ и свободное место или выберите другую папку.</string>
+    <string name="storage_conflict_title">В папке уже есть журнал</string>
+    <string name="storage_conflict_body">В work-hours.json записей: %1$d. Совпадает по датам: %2$d.\n\n«Объединить» добавит записи из файла и заменит совпадающие даты и настройки данными из файла.\n\n«Заменить файл» запишет в папку текущие данные приложения и выбранные настройки.</string>
+    <string name="storage_merge">Объединить</string>
+    <string name="storage_replace">Заменить файл</string>
     <string name="backup_title">Перенос данных</string>
     <string name="backup_hint">Сохраните файл вне приложения перед удалением. Он содержит все отметки и сохранённые настройки. Изменения настроек сначала примените. После переустановки откройте файл через импорт.</string>
     <string name="export_data">Экспорт всех данных</string>

@@ -15,20 +15,26 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -154,11 +160,23 @@ fun MainApp(viewModel: WorkHoursViewModel, state: MainUiState) {
             busy = state.transfer.busy)
     }
     if (state.isLoaded && state.isSettingsOpen && state.transfer.pendingImport == null) {
+        val folder = state.transfer.folder
+        var selectedTree by rememberSaveable(folder.tree) { mutableStateOf(folder.tree) }
+        val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) selectedTree = uri
+        }
         SettingsDialog(
             currentSettings = state.settings,
-            onSaveSettings = { viewModel.updateSettings(it) },
+            onSaveSettings = { viewModel.updateSettings(it, selectedTree) },
             onDismiss = viewModel::closeSettings,
             busy = state.transfer.busy,
+            folder = folder,
+            selectedTree = selectedTree,
+            onUseInternal = { selectedTree = null },
+            onChooseFolder = {
+                try { treeLauncher.launch(selectedTree ?: folder.tree) }
+                catch (e: ActivityNotFoundException) { viewModel.filePickerUnavailable() }
+            },
             onExport = {
                 try { exportLauncher.launch("work-hours-${LocalDate.now()}.json") }
                 catch (e: ActivityNotFoundException) { viewModel.filePickerUnavailable() }
@@ -166,6 +184,29 @@ fun MainApp(viewModel: WorkHoursViewModel, state: MainUiState) {
             onImport = {
                 try { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
                 catch (e: ActivityNotFoundException) { viewModel.filePickerUnavailable() }
+            }
+        )
+    }
+    state.transfer.conflict?.let { conflict ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelConflict,
+            title = { Text(stringResource(R.string.storage_conflict_title)) },
+            text = {
+                Text(stringResource(R.string.storage_conflict_body, conflict.count, conflict.matches),
+                    Modifier.verticalScroll(rememberScrollState()))
+            },
+            confirmButton = {
+                Column(Modifier.fillMaxWidth()) {
+                    Button(onClick = { viewModel.resolveConflict(merge = true) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.storage_merge))
+                    }
+                    OutlinedButton(onClick = { viewModel.resolveConflict(merge = false) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.storage_replace))
+                    }
+                    TextButton(onClick = viewModel::cancelConflict, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
             }
         )
     }
@@ -179,8 +220,7 @@ fun MainApp(viewModel: WorkHoursViewModel, state: MainUiState) {
             dismissButton = { TextButton(onClick = viewModel::cancelImport, enabled = !state.transfer.busy) { Text(stringResource(R.string.cancel)) } }
         )
     }
-    if (aboutOpen) AboutDialog(state.settings.snowEnabled,
-        { viewModel.updateSettings(state.settings.copy(snowEnabled = it), closeDialog = false) },
+    if (aboutOpen) AboutDialog(state.settings.snowEnabled, viewModel::setSnow,
         { aboutOpen = false }, state.transfer.busy)
 
     // Errors stay readable above settings or edit dialogs as well as on the main screen.
